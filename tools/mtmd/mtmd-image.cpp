@@ -1,4 +1,5 @@
 #include "mtmd-image.h"
+#include "stb/stb_image_resize2.h"
 
 #include <algorithm>
 #include <cmath>
@@ -206,6 +207,16 @@ struct img_tool {
     }
 
 private:
+    static void resize_bilinear_simd(const clip_image_u8 & src, clip_image_u8 & dst, int target_width, int target_height) {
+        const auto src_size = src.get_size();
+        dst.set_size({target_width, target_height}, false);
+        std::vector<uint8_t> out_buf((size_t) target_width * target_height * 3);
+        stbir_resize(src.get_ro_buf().data(), src_size.width, src_size.height, src_size.width * 3,
+                     out_buf.data(), target_width, target_height, target_width * 3,
+                     STBIR_RGB, STBIR_TYPE_UINT8, STBIR_EDGE_CLAMP, STBIR_FILTER_TRIANGLE);
+        dst.cpy_buf(out_buf);
+    }
+
     // Bilinear resize function
     static void resize_bilinear(const clip_image_u8 & src, clip_image_u8 & dst, int target_width, int target_height) {
         const auto src_size = src.get_size();
@@ -250,6 +261,16 @@ private:
                 dst.set_pixel(x, y, pixel);
             }
         }
+    }
+
+    static void resize_bicubic_simd(const clip_image_u8 & src, clip_image_u8 & dst, int target_width, int target_height) {
+        const auto src_size = src.get_size();
+        dst.set_size({target_width, target_height}, false);
+        std::vector<uint8_t> out_buf((size_t) target_width * target_height * 3);
+        stbir_resize(src.get_ro_buf().data(), src_size.width, src_size.height, src_size.width * 3,
+                     out_buf.data(), target_width, target_height, target_width * 3,
+                     STBIR_RGB, STBIR_TYPE_UINT8, STBIR_EDGE_CLAMP, STBIR_FILTER_CATMULLROM);
+        dst.cpy_buf(out_buf);
     }
 
     // Bicubic resize function
