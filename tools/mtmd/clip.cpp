@@ -3,6 +3,7 @@
 #include "clip-model.h"
 #include "clip-graph.h"
 #include "models/models.h"
+#include "resize-algo-benchmark.hpp"
 
 #include "ggml.h"
 #include "ggml-cpp.h"
@@ -3494,6 +3495,7 @@ bool clip_image_encode(struct clip_ctx * ctx, const int n_threads, clip_image_f3
 }
 
 bool clip_image_batch_encode(clip_ctx * ctx, const int n_threads, const clip_image_f32_batch * imgs_c_ptr, float * vec) {
+    print_preprocessing_time_stats(); // benchmark: emit stats and exit before the encode runs
     const clip_image_f32_batch & imgs = *imgs_c_ptr;
     int n_batch_cur = imgs.entries.size();
 

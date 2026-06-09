@@ -1,7 +1,10 @@
 #include "mtmd-image.h"
+#include "clip-model.h"
+#include "resize-algo-benchmark.hpp"
 #include "stb/stb_image_resize2.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <vector>
 
@@ -28,6 +31,9 @@ struct img_tool {
             resize_algo algo,
             pad_style padding = PAD_CEIL,
             std::array<uint8_t, 3> pad_color = {0, 0, 0}) {
+        // benchmark: override the resize algorithm if requested via env
+        algo = (resize_algo)resize_override_algo();
+
         dst.set_size(target_resolution, src.is_placeholder());
 
         if (src.is_placeholder()) {
@@ -43,6 +49,9 @@ struct img_tool {
 
         if (padding == PAD_NONE) {
             // direct resize
+            record_resize_image_dims(src.get_size().width, src.get_size().height,
+                                     target_resolution.width, target_resolution.height);
+            const auto t0 = std::chrono::steady_clock::now();
             switch (algo) {
                 case RESIZE_ALGO_BILINEAR:
                     resize_bilinear(src, dst, target_resolution.width, target_resolution.height);
@@ -53,9 +62,17 @@ struct img_tool {
                 case RESIZE_ALGO_BICUBIC_PILLOW:
                     resize_bicubic_pillow(src, dst, target_resolution.width, target_resolution.height);
                     break;
+                case RESIZE_ALGO_BILINEAR_SIMD:
+                    resize_bilinear_simd(src, dst, target_resolution.width, target_resolution.height);
+                    break;
+                case RESIZE_ALGO_BICUBIC_SIMD:
+                    resize_bicubic_simd(src, dst, target_resolution.width, target_resolution.height);
+                    break;
                 default:
                     throw std::runtime_error("Unsupported resize algorithm");
             }
+            add_image_resize_time(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - t0).count());
         } else {
             // resize with padding
             clip_image_u8 resized_image;
@@ -72,6 +89,8 @@ struct img_tool {
                 new_height = std::min(static_cast<int>(std::ceil(src.get_size().height * scale)), target_resolution.height);
             }
 
+            record_resize_image_dims(src.get_size().width, src.get_size().height, new_width, new_height);
+            const auto t0 = std::chrono::steady_clock::now();
             switch (algo) {
                 case RESIZE_ALGO_BILINEAR:
                     resize_bilinear(src, resized_image, new_width, new_height);
@@ -82,9 +101,17 @@ struct img_tool {
                 case RESIZE_ALGO_BICUBIC_PILLOW:
                     resize_bicubic_pillow(src, resized_image, new_width, new_height);
                     break;
+                case RESIZE_ALGO_BILINEAR_SIMD:
+                    resize_bilinear_simd(src, resized_image, new_width, new_height);
+                    break;
+                case RESIZE_ALGO_BICUBIC_SIMD:
+                    resize_bicubic_simd(src, resized_image, new_width, new_height);
+                    break;
                 default:
                     throw std::runtime_error("Unsupported resize algorithm");
             }
+            add_image_resize_time(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - t0).count());
 
             // fill dst with pad_color
             fill(dst, pad_color);

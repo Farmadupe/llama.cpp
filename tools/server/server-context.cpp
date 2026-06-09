@@ -14,6 +14,7 @@
 #include "speculative.h"
 #include "mtmd.h"
 #include "mtmd-helper.h"
+#include "resize-algo-benchmark.hpp"
 
 #include "ggml-cpp.h"
 
@@ -4344,6 +4345,7 @@ void server_routes::init_routes() {
     };
 
     this->post_chat_completions = [this](const server_http_req & req) {
+        set_preprocessing_start_time(); // benchmark: start timing at request receipt
         auto res = create_response();
         std::vector<raw_buffer> files;
         json body = json::parse(req.body);

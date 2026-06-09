@@ -9,6 +9,8 @@ add_library(mtmd
             mtmd.cpp
             mtmd-audio.cpp
             mtmd-image.cpp
+            resize-algo-benchmark.cpp
+            resize-algo-benchmark.hpp
             mtmd.h
             mtmd-helper.cpp
             mtmd-helper.h
