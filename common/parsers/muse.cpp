@@ -83,8 +83,9 @@ common_chat_params muse_dialect::init(
     auto extract_reasoning = inputs.reasoning_format != COMMON_REASONING_FORMAT_NONE;
 
     auto has_tools       = inputs.tools.is_array() && !inputs.tools.empty();
-    // Constrained grammar whenever tools are offered or a response format is requested.
-    auto include_grammar = has_response_format || (has_tools && inputs.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE);
+    auto may_call_tools  = has_tools && inputs.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE;
+    // Keep parsed turns in format even when a tool from an earlier turn is unavailable.
+    auto include_grammar = has_response_format || may_call_tools || extract_reasoning;
 
     data.parser = build_chat_peg_parser(inputs.specials, [&](common_chat_peg_builder & p) {
         auto start_token = p.token("<|start|>");
@@ -92,7 +93,7 @@ common_chat_params muse_dialect::init(
         auto eom         = p.token("<|eom|>");
         auto start       = p.rule("start", start_token + p.literal("assistant"));
 
-        if (!extract_reasoning && !include_grammar) {
+        if (!include_grammar) {
             return start + p.content(p.rest());
         }
 
@@ -119,7 +120,7 @@ common_chat_params muse_dialect::init(
             return p.zero_or_more(start + analysis) + start + response_format;
         }
 
-        if (has_tools && inputs.tool_choice != COMMON_CHAT_TOOL_CHOICE_NONE) {
+        if (may_call_tools) {
             auto arg_close    = p.tool_arg_close(p.literal("</atem:parameter>"));
             auto string_value = p.rule("xml-arg-string", p.through(p.tool_arg_string_value(p.until("</atem:parameter>")), arg_close));
 
@@ -191,7 +192,8 @@ common_chat_params muse_dialect::init(
             return p.zero_or_more(start + aside) + (tool_calls | (start + final_msg + trailing_calls));
         }
 
-        return p.zero_or_more(start + aside) + start + final_msg;
+        // No commentary: it announces a tool call, and the model can repeat it when it has no tool to call.
+        return p.optional(start + analysis) + start + final_msg;
     });
 
     if (include_grammar) {
